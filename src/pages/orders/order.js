@@ -12,24 +12,43 @@ import ExtraCharges from "./ExtraCharges";
 const POLL_MS = 20000;
 const SEARCH_DEBOUNCE_MS = 400;
 
-// Two-note chime synthesized via Web Audio API — no external sound file to host.
+// Loud phone-style ring synthesized via Web Audio API — no external sound file to host.
+// A bright two-tone "brrring" (bursts of 880/1100 Hz with a buzzy square wave) repeated
+// for about 5 seconds at full volume, so it is hard to miss in a busy office.
+const RING_CYCLES = 4;      // number of ring bursts
+const RING_CYCLE_S = 1.25;  // length of one ring + pause
 function playChime(ctx) {
   if (!ctx) return;
   try {
-    const now = ctx.currentTime;
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      const t = now + i * 0.15;
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.36);
-    });
+    if (ctx.state === "suspended") ctx.resume();
+    const now = ctx.currentTime + 0.02;
+    // Compressor lets us push the level high without harsh clipping.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -12; comp.knee.value = 6; comp.ratio.value = 8;
+    const master = ctx.createGain();
+    master.gain.value = 1.25;
+    comp.connect(master).connect(ctx.destination);
+    for (let c = 0; c < RING_CYCLES; c++) {
+      const base = now + c * RING_CYCLE_S;
+      // one ring burst = 8 quick alternations between two tones (~0.8 s), then a short pause
+      for (let i = 0; i < 8; i++) {
+        const t = base + i * 0.1;
+        const freq = i % 2 === 0 ? 880 : 1100;
+        ["square", "sawtooth"].forEach((type, k) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.value = k === 0 ? freq : freq / 2;
+          gain.gain.setValueAtTime(0.0001, t);
+          gain.gain.exponentialRampToValueAtTime(k === 0 ? 0.9 : 0.6, t + 0.008);
+          gain.gain.setValueAtTime(k === 0 ? 0.9 : 0.6, t + 0.085);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.098);
+          osc.connect(gain).connect(comp);
+          osc.start(t);
+          osc.stop(t + 0.1);
+        });
+      }
+    }
   } catch { /* ignore — audio isn't critical */ }
 }
 
@@ -289,8 +308,8 @@ const AdminOrdersFull = () => {
             <Plus className="w-4 h-4" /> Create order
           </button>
           <button
-            onClick={() => setSoundOn((v) => !v)}
-            title={soundOn ? "New-order sound alert: on" : "New-order sound alert: off"}
+            onClick={() => { if (!soundOn) { if (!audioCtxRef.current) { try { audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)(); } catch { /* ignore */ } } playChime(audioCtxRef.current); } setSoundOn((v) => !v); }}
+            title={soundOn ? "New-order ringing alert: on (click to turn off)" : "New-order ringing alert: off (click to turn on and hear it)"}
             className={`flex items-center gap-2 px-3 py-2 text-sm border rounded-lg ${soundOn ? "border-rose-200 bg-rose-50 text-rose-600" : "border-gray-300 hover:bg-gray-50"}`}
           >
             {soundOn ? <Bell className="w-4 h-4" /> : <BellOff className="w-4 h-4" />}
