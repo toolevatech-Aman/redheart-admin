@@ -117,7 +117,7 @@ const AdminOrdersFull = () => {
   const navigate = useNavigate();
   const [orders, setOrders]           = useState([]);
   const [pagination, setPagination]   = useState(null);
-  const [stats, setStats]             = useState({ total: 0, revenue: 0, pending: 0, deliverToday: 0, overdue: 0 });
+  const [stats, setStats]             = useState({ total: 0, revenue: 0, pending: 0, deliverToday: 0, deliverTomorrow: 0, overdue: 0 });
   const [page, setPage]               = useState(1);
   const [loading, setLoading]         = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -133,6 +133,8 @@ const AdminOrdersFull = () => {
   const [query, setQuery]             = useState("");
   const [statusFilter, setStatus]     = useState("All");
   const [payFilter, setPayFilter]     = useState("All");
+  const [deliveryFilter, setDeliveryFilter] = useState(""); // "", "today", "tomorrow", "overdue"
+  const [dateFilter, setDateFilter]   = useState("");       // YYYY-MM-DD (India date)
 
   useEffect(() => {
     const t = setTimeout(() => setQuery(rawQuery), SEARCH_DEBOUNCE_MS);
@@ -166,6 +168,8 @@ const AdminOrdersFull = () => {
         search: query || undefined,
         status: statusFilter !== "All" ? statusFilter : undefined,
         paymentMode: payFilter !== "All" ? payFilter : undefined,
+        delivery: deliveryFilter || undefined,
+        deliveryDate: !deliveryFilter && dateFilter ? dateFilter : undefined,
       });
       if (response.success) {
         setOrders((prev) => (append ? [...prev, ...response.data] : response.data));
@@ -184,7 +188,7 @@ const AdminOrdersFull = () => {
   useEffect(() => {
     fetchOrders(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, statusFilter, payFilter]);
+  }, [query, statusFilter, payFilter, deliveryFilter, dateFilter]);
 
   // New-order polling is deliberately independent of the displayed, filtered,
   // paginated `orders` list above — it always checks the latest unfiltered
@@ -324,15 +328,20 @@ const AdminOrdersFull = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-3 mb-6">
         {[
           { label: "Total Orders", value: stats.total, icon: Package, color: "text-gray-700" },
           { label: "Revenue", value: inr(stats.revenue), icon: IndianRupee, color: "text-emerald-600" },
           { label: "Pending", value: stats.pending, icon: Clock, color: "text-amber-600" },
-          { label: "Deliver Today", value: stats.deliverToday, icon: Truck, color: "text-green-600" },
-          { label: "Overdue", value: stats.overdue, icon: Clock, color: "text-red-600" },
-        ].map(({ label, value, icon: Icon, color }) => (
-          <div key={label} className="bg-white border border-gray-200 rounded-xl p-3 shadow-sm">
+          { label: "Deliver Today", value: stats.deliverToday, icon: Truck, color: "text-green-600", filter: "today" },
+          { label: "Deliver Tomorrow", value: stats.deliverTomorrow, icon: Truck, color: "text-blue-600", filter: "tomorrow" },
+          { label: "Overdue", value: stats.overdue, icon: Clock, color: "text-red-600", filter: "overdue" },
+        ].map(({ label, value, icon: Icon, color, filter }) => (
+          <div
+            key={label}
+            onClick={filter ? () => { setDateFilter(""); setDeliveryFilter(deliveryFilter === filter ? "" : filter); } : undefined}
+            className={`bg-white border rounded-xl p-3 shadow-sm ${filter ? "cursor-pointer hover:border-rose-300" : ""} ${filter && deliveryFilter === filter ? "border-rose-500 ring-2 ring-rose-200" : "border-gray-200"}`}
+          >
             <div className="flex items-center gap-2 text-xs text-gray-500 mb-1">
               <Icon className={`w-3.5 h-3.5 ${color}`} /> {label}
             </div>
@@ -360,6 +369,21 @@ const AdminOrdersFull = () => {
           <option value="All">All Statuses</option>
           {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
+        <div className="flex items-center gap-1">
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => { setDeliveryFilter(""); setDateFilter(e.target.value); }}
+            title="Filter by delivery date"
+            className="px-3 py-2.5 border border-gray-300 rounded-lg text-sm bg-white"
+          />
+          {(dateFilter || deliveryFilter) && (
+            <button
+              onClick={() => { setDateFilter(""); setDeliveryFilter(""); }}
+              className="px-2 py-2.5 text-xs text-rose-600 hover:underline whitespace-nowrap"
+            >Clear</button>
+          )}
+        </div>
         <select
           value={payFilter}
           onChange={(e) => setPayFilter(e.target.value)}
@@ -373,6 +397,7 @@ const AdminOrdersFull = () => {
 
       <p className="text-xs text-gray-400 mb-3">
         Showing {orders.length} of {pagination?.total ?? 0} order{pagination?.total !== 1 && "s"}
+        {deliveryFilter && ` · delivery: ${deliveryFilter}`}{!deliveryFilter && dateFilter && ` · delivery date: ${dateFilter}`}
       </p>
 
       {/* Orders */}
