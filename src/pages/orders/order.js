@@ -8,6 +8,7 @@ import { fetchAllOrdersAdmin, updateOrderStatusAdmin } from "../../service/order
 import AssignVendorModal from "./AssignVendorModal";
 import PaymentActions from "./PaymentActions";
 import ExtraCharges from "./ExtraCharges";
+import OrderReviews from "./OrderReviews";
 
 const POLL_MS = 20000;
 const SEARCH_DEBOUNCE_MS = 400;
@@ -249,6 +250,8 @@ const AdminOrdersFull = () => {
     setExpanded((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
 
   const applyExtra = (u) => setOrders((prev) => prev.map((o) => (o.orderId === u.orderId ? { ...o, totalPrice: u.totalPrice, extraAmount: u.extraAmount, extraCharges: u.extraCharges } : o)));
+
+  const applyReviews = (u) => setOrders((prev) => prev.map((o) => (o.orderId === u.orderId ? { ...o, adminReviews: u.adminReviews } : o)));
 
   const applyPayment = (updated) => {
     if (!updated?.orderId) return;
@@ -626,6 +629,7 @@ const AdminOrdersFull = () => {
                       </>
                     )}
                   </div>
+                  <OrderReviews order={order} onChange={applyReviews} />
                 </div>
               )}
             </div>
