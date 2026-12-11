@@ -15,7 +15,8 @@ const ItemReview = ({ order, item, existing, onSaved, onRemoved }) => {
   const [comment, setComment] = useState(existing?.comment || "");
   const [name, setName] = useState(existing?.name || defaultName);
   const [occasion, setOccasion] = useState(existing?.occasion || "");
-  const [images, setImages] = useState(existing?.images || []);
+  // [{ url, thumb }] — thumb is a small copy shown on phones (older reviews have none)
+  const [images, setImages] = useState((existing?.images || []).map((url, i) => ({ url, thumb: existing?.thumbs?.[i] || "" })));
   const [uploading, setUploading] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -26,8 +27,8 @@ const ItemReview = ({ order, item, existing, onSaved, onRemoved }) => {
       if (images.length >= 8) { setError("Up to 8 images"); break; }
       setUploading((n) => n + 1);
       try {
-        const url = await uploadReviewImage(order.orderId, f);
-        setImages((prev) => [...prev, url]);
+        const img = await uploadReviewImage(order.orderId, f);
+        setImages((prev) => [...prev, img]);
       } catch (e) { setError(apiMessage(e, "Image upload failed")); }
       setUploading((n) => n - 1);
     }
@@ -36,7 +37,7 @@ const ItemReview = ({ order, item, existing, onSaved, onRemoved }) => {
   const save = async () => {
     setBusy(true); setError("");
     try {
-      const r = await saveOrderReview(order.orderId, { productId: item.productId, rating, title, comment, name, occasion, images });
+      const r = await saveOrderReview(order.orderId, { productId: item.productId, rating, title, comment, name, occasion, images: images.map((i) => i.url), thumbs: images.map((i) => i.thumb) });
       onSaved(r.review); setOpen(false);
     } catch (e) { setError(apiMessage(e, "Could not save the review")); }
     setBusy(false);
@@ -69,12 +70,12 @@ const ItemReview = ({ order, item, existing, onSaved, onRemoved }) => {
       {open && (
         <div className="mt-3 pt-3 border-t border-gray-100 space-y-3">
           <div>
-            <p className="text-xs font-semibold text-gray-600 mb-1">Customer photos</p>
+            <p className="text-xs font-semibold text-gray-600 mb-1">Customer photos <span className="font-normal text-gray-400">(shrunk automatically before upload)</span></p>
             <div className="flex flex-wrap gap-2">
-              {images.map((u) => (
+              {images.map(({ url: u, thumb }) => (
                 <div key={u} className="relative">
-                  <img src={u} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-200" />
-                  <button onClick={() => setImages((p) => p.filter((x) => x !== u))} className="absolute -top-1.5 -right-1.5 bg-white border border-gray-300 rounded-full p-0.5 shadow"><X className="w-3 h-3" /></button>
+                  <img src={thumb || u} alt="" className="w-16 h-16 rounded-lg object-cover border border-gray-200" />
+                  <button onClick={() => setImages((p) => p.filter((x) => x.url !== u))} className="absolute -top-1.5 -right-1.5 bg-white border border-gray-300 rounded-full p-0.5 shadow"><X className="w-3 h-3" /></button>
                 </div>
               ))}
               {uploading > 0 && <div className="w-16 h-16 rounded-lg border border-dashed border-gray-300 flex items-center justify-center text-[10px] text-gray-400">Uploading…</div>}

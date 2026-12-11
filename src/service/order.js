@@ -2,15 +2,36 @@ import { Get, Patch, Post, Delete } from "./axiosService";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
 
-/** Upload one customer photo to Firebase Storage and return its public URL */
-export function uploadReviewImage(orderId, file, onProgress = () => {}) {
-  if (!file.type.startsWith("image/")) return Promise.reject(new Error("Please choose an image file"));
-  if (file.size > 10 * 1024 * 1024) return Promise.reject(new Error("Images must be under 10 MB"));
-  const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80);
-  const task = uploadBytesResumable(ref(storage, `review-images/${orderId}/${Date.now()}-${safe}`), file);
+// Shrinks a photo in the browser before upload: JPEG, longest side capped, EXIF rotation applied, transparency on white.
+async function shrinkImage(file, maxSide, quality) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale)), h = Math.max(1, Math.round(bmp.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(bmp, 0, 0, w, h);
+  bmp.close?.();
+  const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", quality));
+  if (!blob) throw new Error("Could not process this image");
+  return blob;
+}
+const putBlob = (path, blob, onProgress) => {
+  const task = uploadBytesResumable(ref(storage, path), blob, { contentType: "image/jpeg", cacheControl: "public,max-age=31536000" });
   return new Promise((resolve, reject) => {
     task.on("state_changed", (s) => onProgress(Math.round((s.bytesTransferred / s.totalBytes) * 100)), reject, () => getDownloadURL(task.snapshot.ref).then(resolve, reject));
   });
+};
+
+/** Compress one customer photo (1000 px, quality 70) plus a 320 px thumbnail, upload both, return { url, thumb } */
+export async function uploadReviewImage(orderId, file, onProgress = () => {}) {
+  if (!file.type.startsWith("image/")) throw new Error("Please choose an image file");
+  if (file.size > 30 * 1024 * 1024) throw new Error("Image is too large (30 MB max)");
+  const [full, small] = await Promise.all([shrinkImage(file, 1000, 0.7), shrinkImage(file, 320, 0.7)]);
+  const base = `review-images/${orderId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const [url, thumb] = await Promise.all([putBlob(`${base}.jpg`, full, onProgress), putBlob(`${base}-thumb.jpg`, small, () => {})]);
+  return { url, thumb };
 }
 
 /**
