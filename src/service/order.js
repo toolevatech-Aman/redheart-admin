@@ -3,23 +3,18 @@ import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
 
 // Shrinks a photo in the browser before upload: JPEG, longest side capped, EXIF rotation applied, transparency on white.
-// Burn "redheart.in" into the pixels: a faint diagonal pattern (hard to crop out) plus a clear corner mark. Survives save-as and screenshots.
+// Burn "redheart.in" into the pixels, centred: survives save-as and screenshots and cannot be cropped out.
 function stampWatermark(ctx, w, h) {
-  const fs = Math.max(11, Math.round(Math.min(w, h) / 16));
+  const txt = "redheart.in";
+  let fs = Math.max(14, Math.round(w * 0.11));
   ctx.save();
-  ctx.font = `600 ${fs}px Arial, sans-serif`;
-  ctx.textBaseline = "middle";
-  ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = Math.max(1, fs / 8);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.translate(w / 2, h / 2); ctx.rotate(-Math.PI / 6);
-  const stepX = fs * 7, stepY = fs * 4, reach = Math.hypot(w, h);
-  for (let y = -reach, r = 0; y < reach; y += stepY, r++) for (let x = -reach + (r % 2) * stepX / 2; x < reach; x += stepX) ctx.fillText("redheart.in", x, y);
-  ctx.restore();
-  ctx.save();
-  ctx.font = `700 ${Math.round(fs * 1.1)}px Arial, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
-  ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = Math.max(2, fs / 5);
-  ctx.fillStyle = "rgba(255,255,255,0.88)";
-  ctx.fillText("redheart.in", w - fs * 0.5, h - fs * 0.4);
+  ctx.font = `700 ${fs}px Arial, sans-serif`;
+  while (ctx.measureText(txt).width > w * 0.58 && fs > 10) { fs -= 1; ctx.font = `700 ${fs}px Arial, sans-serif`; }
+  while (ctx.measureText(txt).width < w * 0.5) { fs += 1; ctx.font = `700 ${fs}px Arial, sans-serif`; }
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = Math.max(2, fs / 8); ctx.shadowOffsetX = ctx.shadowOffsetY = Math.max(1, fs / 18);
+  ctx.fillStyle = "rgba(255,255,255,0.59)";
+  ctx.fillText(txt, w / 2, h / 2);
   ctx.restore();
 }
 async function shrinkImage(file, maxSide, quality) {
