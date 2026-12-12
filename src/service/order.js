@@ -3,6 +3,25 @@ import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
 
 // Shrinks a photo in the browser before upload: JPEG, longest side capped, EXIF rotation applied, transparency on white.
+// Burn "redheart.in" into the pixels: a faint diagonal pattern (hard to crop out) plus a clear corner mark. Survives save-as and screenshots.
+function stampWatermark(ctx, w, h) {
+  const fs = Math.max(11, Math.round(Math.min(w, h) / 16));
+  ctx.save();
+  ctx.font = `600 ${fs}px Arial, sans-serif`;
+  ctx.textBaseline = "middle";
+  ctx.shadowColor = "rgba(0,0,0,0.45)"; ctx.shadowBlur = Math.max(1, fs / 8);
+  ctx.fillStyle = "rgba(255,255,255,0.16)";
+  ctx.translate(w / 2, h / 2); ctx.rotate(-Math.PI / 6);
+  const stepX = fs * 7, stepY = fs * 4, reach = Math.hypot(w, h);
+  for (let y = -reach, r = 0; y < reach; y += stepY, r++) for (let x = -reach + (r % 2) * stepX / 2; x < reach; x += stepX) ctx.fillText("redheart.in", x, y);
+  ctx.restore();
+  ctx.save();
+  ctx.font = `700 ${Math.round(fs * 1.1)}px Arial, sans-serif`; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+  ctx.shadowColor = "rgba(0,0,0,0.7)"; ctx.shadowBlur = Math.max(2, fs / 5);
+  ctx.fillStyle = "rgba(255,255,255,0.88)";
+  ctx.fillText("redheart.in", w - fs * 0.5, h - fs * 0.4);
+  ctx.restore();
+}
 async function shrinkImage(file, maxSide, quality) {
   const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
   const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
@@ -13,6 +32,7 @@ async function shrinkImage(file, maxSide, quality) {
   ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
   ctx.drawImage(bmp, 0, 0, w, h);
   bmp.close?.();
+  stampWatermark(ctx, w, h);
   const blob = await new Promise((res) => canvas.toBlob(res, "image/jpeg", quality));
   if (!blob) throw new Error("Could not process this image");
   return blob;
