@@ -106,7 +106,7 @@ const BakeryClaimsPage = () => {
                   )}
                   <span className="text-xs text-gray-400 ml-auto">{fmt(c.createdAt)}</span>
                 </div>
-                <a href={`${SITE}/cake-shop/${c.shopCity}/${c.shopSlug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-lg font-semibold text-gray-900 hover:text-rose-600">
+                <a href={`${SITE}/${/flower-shop/.test(c.sourceUrl || "") ? "flower-shop" : "cake-shop"}/${c.shopCity}/${c.shopSlug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-lg font-semibold text-gray-900 hover:text-rose-600">
                   {c.shopName || c.shopSlug} <ExternalLink className="w-4 h-4" />
                 </a>
                 <p className="text-xs text-gray-500 capitalize">{c.shopCity}</p>
@@ -116,6 +116,17 @@ const BakeryClaimsPage = () => {
                   <a href={`https://wa.me/91${c.phone}`} target="_blank" rel="noreferrer" className="text-green-600 hover:underline">WhatsApp</a>
                   {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-1 text-blue-600 hover:underline"><Mail className="w-3.5 h-3.5" /> {c.email}</a>}
                 </div>
+                {c.stats && (status === "verified" || status === "active" || c.stats.d30.views > 0) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
+                    <span><b>{c.stats.d7.views}</b> views / 7d</span>
+                    <span><b>{c.stats.d30.views}</b> views / 30d</span>
+                    <span><b>{c.stats.d30.orderTaps}</b> order taps / 30d</span>
+                    {c.ownerToken && (status === "verified" || status === "active") && (<>
+                      <button onClick={() => { navigator.clipboard.writeText(`${SITE}/owner/${c.ownerToken}`); alert("Owner stats link copied"); }} className="font-semibold underline">Copy owner link</button>
+                      <a target="_blank" rel="noreferrer" className="font-semibold text-green-700 underline" href={`https://wa.me/91${c.phone}?text=${encodeURIComponent(`Hi ${c.ownerName}, your shop is now verified on RedHeart ✅ See how many people visit your page here (private link): ${SITE}/owner/${c.ownerToken}`)}`}>Send link on WhatsApp</a>
+                    </>)}
+                  </div>
+                )}
                 {c.message && <p className="mt-3 text-sm text-gray-600 bg-gray-50 rounded-lg p-3 whitespace-pre-line">{c.message}</p>}
                 <div className="mt-4 flex flex-wrap items-start gap-3">
                   <select value={status} disabled={savingId === id} onChange={(e) => save(id, { status: e.target.value })} className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm bg-white capitalize">
