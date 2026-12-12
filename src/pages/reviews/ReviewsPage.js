@@ -172,7 +172,14 @@ const ReviewsPage = () => {
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-2 text-sm text-gray-700 bg-gray-50 rounded-lg p-3 whitespace-pre-line break-words">{r.comment}</p>
+                    <p className="mt-2 text-sm text-gray-700 bg-gray-50 rounded-lg p-3 whitespace-pre-line break-words">{r.comment || <span className="text-gray-400">(photo only, no text)</span>}</p>
+                  )}
+                  {(r.images || []).length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {r.images.map((u, i) => (
+                        <a key={u} href={u} target="_blank" rel="noreferrer" title="Open full photo"><img src={(r.thumbs || [])[i] || u} alt="Customer photo" className="h-20 w-20 rounded-lg border border-gray-200 object-cover" /></a>
+                      ))}
+                    </div>
                   )}
                   {r.moderatedBy && <p className="mt-1.5 text-[11px] text-gray-400">{r.status === "approved" ? "Approved" : "Decided"} by {r.moderatedBy} · {fmt(r.moderatedAt)}</p>}
                 </div>
