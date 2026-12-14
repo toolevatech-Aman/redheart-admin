@@ -177,7 +177,7 @@ const ReviewsPage = () => {
                   {(r.images || []).length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {r.images.map((u, i) => (
-                        <a key={u} href={u} target="_blank" rel="noreferrer" title="Open full photo"><img src={(r.thumbs || [])[i] || u} alt="Customer photo" className="h-20 w-20 rounded-lg border border-gray-200 object-cover" /></a>
+                        <a key={u} href={u} target="_blank" rel="noreferrer" title="Open full photo"><img src={(r.thumbs || [])[i] || u} alt="Review attachment" className="h-20 w-20 rounded-lg border border-gray-200 object-cover" /></a>
                       ))}
                     </div>
                   )}
