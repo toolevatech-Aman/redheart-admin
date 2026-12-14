@@ -20,7 +20,8 @@ const ADDON_CATEGORIES = [
 ];
 
 // The steps of the website's "Build your hamper" page. The names must match exactly (the page looks add-ons up by them).
-const HAMPER_STEPS = ["Flowers", "Cakes", "Plants", "Chocolates", "Gifts"];
+// "Gifts" is left out for now (no gift items yet); add it back here and the website's hamper page will show it once it has items.
+const HAMPER_STEPS = ["Flowers", "Cakes", "Plants", "Chocolates"];
 const LEGACY_HAMPER = { Flower: "Flowers", Cake: "Cakes", Plant: "Plants", Chocolate: "Chocolates", Gift: "Gifts" };
 
 const EMPTY_FORM = {
