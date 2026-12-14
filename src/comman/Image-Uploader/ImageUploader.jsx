@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../../firebase" // adjust path
 import imageCompression from "browser-image-compression";
+import { uploadCardThumb } from "../../service/thumb";
 
 // Compress + convert to WebP before upload.
 // Target: ≤ 200 KB, max 1200 px wide, WebP output.
@@ -69,6 +70,7 @@ const ImageUploader = ({ productId, onUploadComplete }) => {
           );
         });
 
+        await uploadCardThumb(`product-images/${fileName}`, webpFile);
         results.push({ name: webpFile.name, url });
       }
 

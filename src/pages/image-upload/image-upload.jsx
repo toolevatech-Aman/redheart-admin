@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Upload, Copy, Check, FileText, Download } from "lucide-react";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../../firebase";
+import { uploadCardThumb } from "../../service/thumb";
 import * as XLSX from 'xlsx';
 
 export default function ImageUploadPage() {
@@ -81,6 +82,7 @@ export default function ImageUploadPage() {
         );
       });
 
+      await uploadCardThumb(`product-images/${fileName}`, selectedFile);
       setUploadedImageUrl(url);
       setUploadedImages(prev => ({
         ...prev,

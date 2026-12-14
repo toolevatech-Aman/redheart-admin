@@ -1,6 +1,7 @@
 import { Get, Patch } from "./axiosService";
 import { ref, uploadBytesResumable, getDownloadURL } from "firebase/storage";
 import { storage } from "../firebase";
+import { uploadCardThumb } from "./thumb";
 
 export const listProducts = async (params = {}) => (await Get("/products/admin/list", params)).data;
 export const getProductForEdit = async (productId) => (await Get(`/products/admin/${encodeURIComponent(productId)}`)).data;
@@ -11,9 +12,10 @@ export function uploadProductImage(productId, file, onProgress = () => {}) {
   if (!file.type.startsWith("image/")) return Promise.reject(new Error("Please choose an image file"));
   if (file.size > 10 * 1024 * 1024) return Promise.reject(new Error("Images must be under 10 MB"));
   const safe = file.name.replace(/[^a-zA-Z0-9._-]+/g, "-").slice(-80);
-  const task = uploadBytesResumable(ref(storage, `product-images/${productId}/hub-${Date.now()}-${safe}`), file);
+  const path = `product-images/${productId}/hub-${Date.now()}-${safe}`;
+  const task = uploadBytesResumable(ref(storage, path), file);
   return new Promise((resolve, reject) => {
-    task.on("state_changed", (s) => onProgress(Math.round((s.bytesTransferred / s.totalBytes) * 100)), reject, () => getDownloadURL(task.snapshot.ref).then(resolve, reject));
+    task.on("state_changed", (s) => onProgress(Math.round((s.bytesTransferred / s.totalBytes) * 100)), reject, () => getDownloadURL(task.snapshot.ref).then(async (u) => { await uploadCardThumb(path, file); resolve(u); }, reject));
   });
 }
 
