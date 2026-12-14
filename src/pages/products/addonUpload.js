@@ -19,6 +19,10 @@ const ADDON_CATEGORIES = [
     { label: "Gifts",         icon: "🎁" },
 ];
 
+// The steps of the website's "Build your hamper" page. The names must match exactly (the page looks add-ons up by them).
+const HAMPER_STEPS = ["Flowers", "Cakes", "Plants", "Chocolates", "Gifts"];
+const LEGACY_HAMPER = { Flower: "Flowers", Cake: "Cakes", Plant: "Plants", Chocolate: "Chocolates", Gift: "Gifts" };
+
 const EMPTY_FORM = {
     image: "",
     category: "",   // used for hamper customization
@@ -63,7 +67,9 @@ export default function AddOnManager() {
             const cats = Array.isArray(addOn.categories) && addOn.categories.length > 0
                 ? addOn.categories
                 : [];
-            setFormData({ ...EMPTY_FORM, ...addOn, categories: cats });
+            // Old add-ons stored the add-on tab name here ("Flower", "Cake"); show the matching hamper step, or "not in hamper".
+            const hc = LEGACY_HAMPER[addOn.category] || addOn.category;
+            setFormData({ ...EMPTY_FORM, ...addOn, category: HAMPER_STEPS.includes(hc) ? hc : "", categories: cats });
         } else {
             setFormData(EMPTY_FORM);
         }
@@ -100,7 +106,8 @@ export default function AddOnManager() {
         }
         setFormLoading(true);
         try {
-            const payload = { ...formData, category: formData.categories[0] }; // keep backward compat
+            // `category` is the hamper step chosen in the form; when "Not in hamper" is chosen, keep the old fallback (first add-on tab)
+            const payload = { ...formData, category: HAMPER_STEPS.includes(formData.category) ? formData.category : formData.categories[0] };
             if (editingAddOn) {
                 await editAddOn(editingAddOn._id, payload);
             } else {
@@ -309,9 +316,13 @@ export default function AddOnManager() {
                             <div>
                                 <label className="block text-sm font-medium mb-1">
                                     Category
-                                    <span className="text-gray-400 font-normal ml-1">(for hamper customization)</span>
+                                    <span className="text-gray-400 font-normal ml-1">(hamper step)</span>
                                 </label>
-                                <input type="text" name="category" value={formData.category} onChange={handleChange} className="border p-2 rounded w-full" />
+                                <select name="category" value={formData.category} onChange={handleChange} className="border p-2 rounded w-full bg-white">
+                                    <option value="">Not shown in the hamper builder</option>
+                                    {HAMPER_STEPS.map((c) => <option key={c} value={c}>{c}</option>)}
+                                </select>
+                                <p className="text-xs text-gray-400 mt-1">Pick the step where customers see this item on the website's Build Your Hamper page.</p>
                             </div>
 
                             {/* Prices */}
