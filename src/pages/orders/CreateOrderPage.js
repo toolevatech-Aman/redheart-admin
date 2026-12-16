@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Search, Trash2, UserPlus, Check, Copy, X, PackagePlus } from "lucide-react";
+import { ArrowLeft, Search, Trash2, UserPlus, Check, Copy, X, PackagePlus, ImagePlus, Loader2 } from "lucide-react";
 import PaymentActions from "./PaymentActions";
+import { uploadCustomOrderImage } from "../../service/customOrderImage";
 import {
   searchCustomers, fetchCustomer, createCustomer, searchProducts, previewManualOrder, createManualOrder,
 } from "../../service/manualOrder";
@@ -140,6 +141,14 @@ const CreateOrderPage = () => {
     }]);
     setProdQuery(""); setProdResults([]);
   }
+  // A custom item: not on the website. Name, description, price and a photo are typed in here.
+  const addCustomItem = () => setItems((list) => [...list, { key: `custom-${Date.now()}`, custom: true, name: "", description: "", image: "", price: "", quantity: 1, addOnQty: {}, uploading: false, uploadError: "" }]);
+  async function uploadPhoto(key, file) {
+    if (!file) return;
+    updateItem(key, { uploading: true, uploadError: "" });
+    try { updateItem(key, { image: await uploadCustomOrderImage(file), uploading: false }); }
+    catch (e) { updateItem(key, { uploading: false, uploadError: "Photo upload failed - try again" }); }
+  }
   const updateItem = (key, patch) => setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const chooseVariant = (it, variantId) => {
     const v = it.product.variations.find((x) => x._id === variantId);
@@ -155,7 +164,7 @@ const CreateOrderPage = () => {
   // ── payload + live preview (the server does all the maths) ──────────────
   const payload = useMemo(() => ({
     customerId: customer?.userId,
-    items: items.map((i) => ({
+    items: items.map((i) => i.custom ? ({ custom: true, name: i.name, description: i.description, image: i.image, price: i.price, quantity: Number(i.quantity) }) : ({
       productId: i.variantId || i.product.product_id,
       quantity: Number(i.quantity), price: i.price,
       addOns: Object.entries(i.addOnQty).filter(([, q]) => Number(q) > 0).map(([id, q]) => ({ _id: id, quantity: Number(q) })),
@@ -228,7 +237,8 @@ const CreateOrderPage = () => {
     );
   }
 
-  const canCreate = !!(customer && items.length && preview && !saving);
+  const uploadingPhoto = items.some((i) => i.uploading);
+  const canCreate = !!(customer && items.length && preview && !saving && !uploadingPhoto);
 
   return (
     <div className="p-4 md:p-6 max-w-6xl mx-auto">
@@ -286,7 +296,7 @@ const CreateOrderPage = () => {
           </Section>
 
           {/* 2 · items */}
-          <Section n="2" title="Products">
+          <Section n="2" title="Products" hint="Search the catalogue, or add a custom item for something that is not on the website (add its photo, description and price).">
             <div className="relative">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
               <input className={`${inputCls} pl-9`} placeholder="Search products by name or SKU…" value={prodQuery} onChange={(e) => setProdQuery(e.target.value)} />
@@ -303,9 +313,32 @@ const CreateOrderPage = () => {
                 ))}
               </div>
             )}
+            <button type="button" onClick={addCustomItem} className="mt-3 text-xs font-semibold text-rose-600 hover:underline flex items-center gap-1"><ImagePlus className="w-3.5 h-3.5" /> Add a custom item (not on the website)</button>
             <div className="mt-3 space-y-3">
               {items.length === 0 && <p className="text-xs text-gray-400 italic">No products yet. Search above and click to add.</p>}
-              {items.map((it) => (
+              {items.map((it) => it.custom ? (
+                <div key={it.key} className="border border-rose-200 bg-rose-50/30 rounded-xl p-3">
+                  <div className="flex items-start gap-3">
+                    <div className="shrink-0">
+                      <label className="w-20 h-20 rounded-lg border border-dashed border-gray-300 bg-white flex items-center justify-center cursor-pointer overflow-hidden hover:border-rose-400" title="Add a photo">
+                        {it.uploading ? <Loader2 className="w-5 h-5 text-rose-500 animate-spin" /> : it.image ? <img src={it.image} alt="" className="w-full h-full object-cover" /> : <ImagePlus className="w-6 h-6 text-gray-400" />}
+                        <input type="file" accept="image/*" className="hidden" disabled={it.uploading} onChange={(e) => { uploadPhoto(it.key, e.target.files?.[0]); e.target.value = ""; }} />
+                      </label>
+                      {it.uploadError && <p className="text-[10px] text-red-600 mt-1 w-20">{it.uploadError}</p>}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-rose-700 mb-1">Custom item (not on the website)</p>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                        <Field className="col-span-2 md:col-span-4" label="Name"><input className={inputCls} value={it.name} maxLength={120} onChange={(e) => updateItem(it.key, { name: e.target.value })} placeholder="e.g. Photo cake, 2 kg, pink theme" /></Field>
+                        <Field className="col-span-2 md:col-span-4" label="Description (flavour, size, message, design details)"><textarea rows={2} className={inputCls} value={it.description} maxLength={1000} onChange={(e) => updateItem(it.key, { description: e.target.value })} /></Field>
+                        <Field label="Price each (₹)"><input type="number" min="1" className={inputCls} value={it.price} onChange={(e) => updateItem(it.key, { price: e.target.value })} /></Field>
+                        <Field label="Quantity"><input type="number" min="1" max="100" className={inputCls} value={it.quantity} onChange={(e) => updateItem(it.key, { quantity: e.target.value })} /></Field>
+                      </div>
+                    </div>
+                    <button onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))} className="text-gray-400 hover:text-red-600" title="Remove"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </div>
+              ) : (
                 <div key={it.key} className="border border-gray-200 rounded-xl p-3">
                   <div className="flex items-start gap-3">
                     <img src={it.product.image} alt="" className="w-14 h-14 rounded-lg object-cover border border-gray-200" />
@@ -412,7 +445,7 @@ const CreateOrderPage = () => {
               <div className="text-sm space-y-1.5">
                 {preview.lines.map((l, i) => (
                   <div key={i} className="flex justify-between gap-2">
-                    <span className="text-gray-600 truncate">{l.quantity} × {l.name}{l.variant_name ? ` (${l.variant_name})` : ""}{l.priceEdited && <em className="text-amber-600 not-italic text-[10px] ml-1">price edited</em>}</span>
+                    <span className="text-gray-600 truncate">{l.quantity} × {l.name}{l.variant_name && !l.custom ? ` (${l.variant_name})` : ""}{l.custom && <em className="text-rose-600 not-italic text-[10px] ml-1">custom</em>}{l.priceEdited && <em className="text-amber-600 not-italic text-[10px] ml-1">price edited</em>}</span>
                     <span className="text-gray-900">{inr(l.lineTotal)}</span>
                   </div>
                 ))}
