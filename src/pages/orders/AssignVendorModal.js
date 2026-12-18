@@ -154,7 +154,17 @@ const AssignVendorModal = ({ order, onClose, onAssigned }) => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold text-gray-800">{r.vendor.name}</p>
-                          <p className="text-xs text-gray-500">{r.vendor.phone} · matched by {r.matchTier}</p>
+                          <p className="text-xs text-gray-500">{r.vendor.phone} · matched by {{ pinCode: "same pin code", nearPin: "nearby pin code", region: "region", city: "city" }[r.matchTier] || r.matchTier}</p>
+                          {r.deliveredPins?.length > 0 && (
+                            <p className="text-xs text-gray-600 mt-0.5">
+                              📍 Delivered before:{" "}
+                              {r.deliveredPins.map((d, i) => (
+                                <span key={d.pin} className={d.gap === 0 ? "font-semibold text-green-700" : ""}>
+                                  {i > 0 && ", "}{d.pin}{d.gap === 0 ? " (same)" : d.gap <= 60 ? ` (${d.gap} away)` : ""}
+                                </span>
+                              ))}
+                            </p>
+                          )}
                           <div className="flex items-center gap-2 mt-1 text-xs text-gray-500">
                             {r.totalOrders > 0 && <span className="flex items-center gap-0.5"><Star className="w-3 h-3 text-amber-500" /> {r.successRate}% success ({r.totalOrders} orders)</span>}
                             {r.previousCost && <span>· avg ₹{r.previousCost}</span>}
