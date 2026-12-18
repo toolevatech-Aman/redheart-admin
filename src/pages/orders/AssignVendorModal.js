@@ -154,13 +154,13 @@ const AssignVendorModal = ({ order, onClose, onAssigned }) => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold text-gray-800">{r.vendor.name}</p>
-                          <p className="text-xs text-gray-500">{r.vendor.phone} · matched by {{ pinCode: "same pin code", nearPin: "nearby pin code", region: "region", city: "city" }[r.matchTier] || r.matchTier}</p>
+                          <p className="text-xs text-gray-500">{r.vendor.phone} · matched by {r.matchTier === "pinCode" ? "same pin code" : /^pin\d$/.test(r.matchTier) ? `first ${r.matchTier.slice(3)} digits of pin code` : r.matchTier}</p>
                           {r.deliveredPins?.length > 0 && (
                             <p className="text-xs text-gray-600 mt-0.5">
                               📍 Delivered before:{" "}
                               {r.deliveredPins.map((d, i) => (
-                                <span key={d.pin} className={d.gap === 0 ? "font-semibold text-green-700" : ""}>
-                                  {i > 0 && ", "}{d.pin}{d.gap === 0 ? " (same)" : d.gap <= 60 ? ` (${d.gap} away)` : ""}
+                                <span key={d.pin} className={d.match === 6 ? "font-semibold text-green-700" : ""}>
+                                  {i > 0 && ", "}{d.pin}{d.match === 6 ? " (same)" : d.match >= 2 ? ` (first ${d.match} digits match)` : ""}
                                 </span>
                               ))}
                             </p>
